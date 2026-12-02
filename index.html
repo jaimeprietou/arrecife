@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a2f45">
+<meta name="description" content="Juego de estrategia de fichas hexagonales: protege tu Perla y rodea la del rival.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Arrecife</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- MENÚ PRINCIPAL -->
+<section id="menu" class="screen">
+  <div class="menu-inner">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 120 120"><use href="#logo-art"/></svg>
+    </div>
+    <h1>Arrecife</h1>
+    <p class="tag">Protege tu Perla. Rodea la del rival.</p>
+
+    <div id="panel-main" class="panel">
+      <button class="big" data-go="local">👥 2 jugadores <small>en este teléfono</small></button>
+      <button class="big" data-go="panel-ai">🤖 Contra la IA</button>
+      <button class="big" data-go="panel-online">🌐 Online <small>con otro teléfono</small></button>
+      <button class="big ghost" data-go="panel-rules">📖 Cómo se juega</button>
+    </div>
+
+    <div id="panel-ai" class="panel hidden">
+      <h2>Contra la IA</h2>
+      <label>Dificultad</label>
+      <div class="seg" id="seg-level">
+        <button data-v="facil">Fácil</button>
+        <button data-v="normal" class="on">Normal</button>
+        <button data-v="dificil">Difícil</button>
+      </div>
+      <label>Juegas con</label>
+      <div class="seg" id="seg-color">
+        <button data-v="0" class="on">Coral <small>(empiezas)</small></button>
+        <button data-v="1">Abismo</button>
+        <button data-v="r">Al azar</button>
+      </div>
+      <button class="big primary" id="btn-start-ai">Empezar</button>
+      <button class="link" data-go="panel-main">← Volver</button>
+    </div>
+
+    <div id="panel-online" class="panel hidden">
+      <h2>Partida online</h2>
+      <button class="big primary" id="btn-host">Crear partida</button>
+      <div id="host-box" class="hidden">
+        <p>Comparte este código con tu rival:</p>
+        <div id="host-code" class="code">·····</div>
+        <p class="muted" id="host-status">Esperando rival…</p>
+      </div>
+      <div class="join">
+        <input id="join-code" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="big" id="btn-join">Unirse</button>
+      </div>
+      <p class="muted" id="join-status"></p>
+      <button class="link" id="btn-online-back">← Volver</button>
+    </div>
+
+    <div id="panel-rules" class="panel hidden rules">
+      <h2>Cómo se juega</h2>
+      <p>Dos jugadores, <b>Coral</b> (claro, empieza) y <b>Abismo</b> (oscuro). No hay tablero: las fichas forman el <b>arrecife</b>, que tiene que estar siempre unido.</p>
+      <p><b>Objetivo:</b> rodear la Perla del rival por sus 6 lados (con fichas de cualquier color). Si las dos Perlas quedan rodeadas a la vez, es empate.</p>
+      <h3>En tu turno haces una cosa</h3>
+      <ul>
+        <li><b>Colocar</b> una ficha de tu reserva tocando tus fichas y sin tocar ninguna del rival. (La primera ficha de cada jugador es la excepción.)</li>
+        <li><b>Mover</b> una ficha tuya del arrecife. Solo puedes mover cuando tu Perla ya está colocada.</li>
+      </ul>
+      <p>La Perla tiene que estar en juego a más tardar en tu <b>4.º turno</b>. No puedes mover una ficha si al sacarla el arrecife se parte en dos. Las fichas que se deslizan no caben por huecos donde estén encerradas por los dos lados. Si no puedes hacer nada, pasas.</p>
+      <h3>Las criaturas</h3>
+      <div class="creatures" id="creature-list"></div>
+      <p class="muted">Empate si la misma posición se repite 3 veces o tras 300 turnos.</p>
+      <button class="link" data-go="panel-main">← Volver</button>
+    </div>
+  </div>
+</section>
+
+<!-- PARTIDA -->
+<section id="game" class="screen hidden">
+  <header id="topbar">
+    <button id="btn-menu" class="icon" aria-label="Menú">☰</button>
+    <div id="status"><div id="status-main"></div><div id="status-sub"></div></div>
+    <button id="btn-undo" class="icon" aria-label="Deshacer">↶</button>
+    <button id="btn-fit" class="icon" aria-label="Centrar">⌖</button>
+  </header>
+  <div id="tray-top" class="tray small"></div>
+  <svg id="board" xmlns="http://www.w3.org/2000/svg">
+    <g id="world"></g>
+  </svg>
+  <div id="pass-bar" class="hidden">
+    <span>No tienes ninguna jugada posible.</span>
+    <button id="btn-pass" class="primary">Pasar turno</button>
+  </div>
+  <div id="tray-bottom" class="tray"></div>
+</section>
+
+<!-- DIÁLOGO -->
+<div id="dialog" class="hidden" role="dialog" aria-modal="true">
+  <div class="card">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-text"></p>
+    <div class="dlg-buttons" id="dlg-buttons"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Recursos SVG compartidos -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="pearl" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#f4eef8"/>
+      <stop offset="80%" stop-color="#d9cde6"/>
+      <stop offset="100%" stop-color="#b9a9cc"/>
+    </radialGradient>
+    <g id="logo-art">
+      <polygon points="60,6 106.8,33 106.8,87 60,114 13.2,87 13.2,33" fill="#f2dfbd" stroke="#d07a3c" stroke-width="5"/>
+      <circle cx="60" cy="60" r="28" fill="url(#pearl)"/>
+      <circle cx="50" cy="49" r="7" fill="#fff" opacity=".9"/>
+    </g>
+  </defs>
+</svg>
+
+<script src="js/game.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
